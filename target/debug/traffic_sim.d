@@ -1,1 +1,1 @@
-/Users/adam-06-06/Desktop/traffic_sim/target/debug/traffic_sim: /Users/adam-06-06/Desktop/traffic_sim/src/main.rs
+/home/bassel/Desktop/road_intersection/target/debug/traffic_sim: /home/bassel/Desktop/road_intersection/src/main.rs

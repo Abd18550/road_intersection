@@ -79,10 +79,10 @@ impl Vehicle {
         };
 
         let (x, y) = match direction {
-            Direction::South => (310, 600),
-            Direction::North => (260, -30),
-            Direction::East  => (600, 260),
-            Direction::West  => (-30, 310),
+            Direction::South => (620, 1200),
+            Direction::North => (520, -30),
+            Direction::East  => (1200, 520),
+            Direction::West  => (-30, 620),
         };
 
         Self {
@@ -110,10 +110,10 @@ impl Vehicle {
         match self.direction {
             Direction::North => {
                 if !self.has_turned {
-                    if self.y == 260 && self.route == Route::Right {
-                        { self.direction = Direction::East; self.y = 260; self.has_turned = true; }
-                    }else if self.y == 310 && self.route == Route::Left {
-                        { self.direction = Direction::West; self.y = 310; self.has_turned = true; }
+                    if self.y == 520 && self.route == Route::Right {
+                        { self.direction = Direction::East; self.y = 520; self.has_turned = true; }
+                    }else if self.y == 620 && self.route == Route::Left {
+                        { self.direction = Direction::West; self.y = 620; self.has_turned = true; }
                     }
                     // match self.route {
                     //     Route::Left => { self.direction = Direction::West; self.y = 310; self.has_turned = true; },
@@ -124,10 +124,10 @@ impl Vehicle {
             }
             Direction::South => {
                 if !self.has_turned {
-                    if self.y == 260 && self.route == Route::Left {
-                        { self.direction = Direction::East; self.y = 260; self.has_turned = true; }
-                    }else if self.y == 310 && self.route == Route::Right {
-                        { self.direction = Direction::West; self.y = 310; self.has_turned = true; }
+                    if self.y == 520 && self.route == Route::Left {
+                        { self.direction = Direction::East; self.y = 520; self.has_turned = true; }
+                    }else if self.y == 620 && self.route == Route::Right {
+                        { self.direction = Direction::West; self.y = 620; self.has_turned = true; }
                     }
                     // match self.route {
                     //     Route::Left => { self.direction = Direction::East; self.y = 260; self.has_turned = true; },
@@ -138,10 +138,10 @@ impl Vehicle {
             }
             Direction::West => {
                 if !self.has_turned {
-                    if self.x == 260 && self.route == Route::Right {
-                        { self.direction = Direction::North; self.x = 260; self.has_turned = true; }
-                    }else if self.x == 310 && self.route == Route::Left {
-                        { self.direction = Direction::South; self.x = 310; self.has_turned = true; }
+                    if self.x == 520 && self.route == Route::Right {
+                        { self.direction = Direction::North; self.x = 520; self.has_turned = true; }
+                    }else if self.x == 620 && self.route == Route::Left {
+                        { self.direction = Direction::South; self.x = 620; self.has_turned = true; }
                     }
                     // match self.route {
                     //     Route::Left => { self.direction = Direction::South; self.x = 310; self.has_turned = true; },
@@ -152,10 +152,10 @@ impl Vehicle {
             }
             Direction::East => {
                 if !self.has_turned {
-                    if self.x == 260 && self.route == Route::Left {
-                        { self.direction = Direction::North; self.x = 260; self.has_turned = true; }
-                    }else if self.x == 310 && self.route == Route::Right {
-                        { self.direction = Direction::South; self.x = 310; self.has_turned = true; }
+                    if self.x == 520 && self.route == Route::Left {
+                        { self.direction = Direction::North; self.x = 520; self.has_turned = true; }
+                    }else if self.x == 620 && self.route == Route::Right {
+                        { self.direction = Direction::South; self.x = 620; self.has_turned = true; }
                     }
                     // match self.route {
                     //     Route::Left => { self.direction = Direction::North; self.x = 260; self.has_turned = true; },
@@ -168,7 +168,7 @@ impl Vehicle {
 
         match self.direction {
             Direction::South => {
-                let stop_y = 380;
+                let stop_y = 760;
                 if self.y + (CAR_HEIGHT as i32) < stop_y || self.y + CAR_HEIGHT as i32 > stop_y || light.is_green() {
                     if front_gap_ok { self.y -= self.speed; }
                 } else if self.y + CAR_HEIGHT as i32 == stop_y && light.is_green() {
@@ -176,7 +176,7 @@ impl Vehicle {
                 }
             }
             Direction::North => {
-                let stop_y = 220;
+                let stop_y = 440;
                 if self.y > stop_y || self.y < stop_y || light.is_green() {
                     if front_gap_ok { self.y += self.speed; }
                 } else if self.y == stop_y && light.is_green() {
@@ -184,7 +184,7 @@ impl Vehicle {
                 }
             }
             Direction::West => {
-                let stop_x = 220;
+                let stop_x = 440;
                 if self.x > stop_x || self.x < stop_x || light.is_green() {
                     if front_gap_ok { self.x += self.speed; }
                 } else if self.x == stop_x && light.is_green() {
@@ -192,7 +192,7 @@ impl Vehicle {
                 }
             }
             Direction::East => {
-                let stop_x = 380;
+                let stop_x = 760;
                 if self.x + (CAR_WIDTH as i32) < stop_x || self.x + CAR_WIDTH as i32 > stop_x || light.is_green() {
                     if front_gap_ok { self.x -= self.speed; }
                 } else if self.x + CAR_WIDTH as i32 == stop_x && light.is_green() {
@@ -207,9 +207,9 @@ impl Vehicle {
         let w = CAR_WIDTH as i32;
         match self.direction {
             Direction::South => self.y < -h,
-            Direction::North => self.y > 600,
+            Direction::North => self.y > 1200,
             Direction::East  => self.x < -w,
-            Direction::West  => self.x > 600,
+            Direction::West  => self.x > 1200,
         }
     }
 
@@ -226,7 +226,7 @@ fn main() -> Result<(), String> {
     let sdl_context = sdl2::init()?;
     let video_subsystem = sdl_context.video()?;
     let window = video_subsystem
-        .window("Traffic Simulation", 600, 600)
+        .window("Traffic Simulation", 1200 , 1200)
         .position_centered()
         .build()
         .map_err(|e| e.to_string())?;
@@ -328,14 +328,36 @@ fn main() -> Result<(), String> {
         canvas.set_draw_color(Color::RGB(120, 120, 120));
         canvas.clear();
         canvas.set_draw_color(Color::RGB(60, 60, 60));
-        canvas.fill_rect(Rect::new(250, 0, 100, 600)).ok();
-        canvas.fill_rect(Rect::new(0, 250, 600, 100)).ok();
+        canvas.fill_rect(Rect::new(480, 0, 240, 1200)).ok();
+        canvas.fill_rect(Rect::new(0, 480, 1200, 240)).ok();
 
         canvas.set_draw_color(Color::WHITE);
-        canvas.fill_rect(Rect::new(300, 350, 50, 2)).ok(); // south
-        canvas.fill_rect(Rect::new(250, 248, 50, 2)).ok(); // north
-        canvas.fill_rect(Rect::new(248, 300, 2, 50)).ok(); // east
-        canvas.fill_rect(Rect::new(350, 250, 2, 50)).ok(); // west
+        canvas.fill_rect(Rect::new(600, 720, 120, 2)).ok(); // south stopping line
+        canvas.fill_rect(Rect::new(480, 478, 120, 2)).ok(); // north stopping line
+        canvas.fill_rect(Rect::new(478, 600, 2, 120)).ok(); // east stopping line
+        canvas.fill_rect(Rect::new(720, 480, 2, 120)).ok(); // west stopping line
+        canvas.fill_rect(Rect::new(599, 0, 2, 480)).ok(); // motawasel Y
+        canvas.fill_rect(Rect::new(599, 720, 2, 480)).ok(); // motawasel Y
+        canvas.fill_rect(Rect::new(0, 599, 480, 2)).ok(); // motawasel X
+        canvas.fill_rect(Rect::new(720, 599, 480, 2)).ok(); // motawasel X
+
+        canvas.set_draw_color(Color::YELLOW);
+        let mut space_btw_lines = 0;
+        while space_btw_lines <= 1200 {
+            if space_btw_lines <= 480 || space_btw_lines >= 720 {
+
+                canvas.fill_rect(Rect::new(559, space_btw_lines, 2, 30)).ok(); // motawasel Y left side 
+                canvas.fill_rect(Rect::new(519, space_btw_lines, 2, 30)).ok(); // motawasel Y left side 
+                canvas.fill_rect(Rect::new(space_btw_lines, 559, 30, 2)).ok(); // motawasel X up side
+                canvas.fill_rect(Rect::new(space_btw_lines, 519, 30, 2)).ok(); // motawasel X up side
+                canvas.fill_rect(Rect::new(679, space_btw_lines, 2, 30)).ok(); // motawasel Y left side 
+                canvas.fill_rect(Rect::new(639, space_btw_lines, 2, 30)).ok(); // motawasel Y left side 
+                canvas.fill_rect(Rect::new(space_btw_lines, 679, 30, 2)).ok(); // motawasel X up side
+                canvas.fill_rect(Rect::new(space_btw_lines, 639, 30, 2)).ok(); // motawasel X up side
+            } 
+            space_btw_lines += 45;
+
+        }
 
         canvas.set_draw_color(light_south.color());
         canvas.fill_rect(Rect::new(350, 350, 20, 20)).ok();

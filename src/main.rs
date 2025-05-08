@@ -78,11 +78,21 @@ impl Vehicle {
             _ => (Route::Right, Color::YELLOW),
         };
 
-        let (x, y) = match direction {
-            Direction::South => (620, 1200),
-            Direction::North => (520, -30),
-            Direction::East  => (1200, 520),
-            Direction::West  => (-30, 620),
+        let (x, y) = match (direction, route) {
+            (Direction::South, Route::Straight) => (645, 1200),
+            (Direction::North, Route::Straight) => (525, -30),
+            (Direction::East, Route::Straight)  => (1200, 525),
+            (Direction::West, Route::Straight)  => (-30, 645),
+
+            (Direction::South, Route::Left) => (605, 1200),
+            (Direction::North, Route::Left) => (565, -30),
+            (Direction::East, Route::Left)  => (1200, 565),
+            (Direction::West, Route::Left)  => (-30, 605),
+
+            (Direction::South, Route::Right) => (685, 1200),
+            (Direction::North, Route::Right) => (485, -30),
+            (Direction::East, Route::Right)  => (1200, 485),
+            (Direction::West, Route::Right)  => (-30, 605),
         };
 
         Self {

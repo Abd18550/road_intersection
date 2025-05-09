@@ -63,7 +63,7 @@ impl Vehicle {
         Self {
             x,
             y,
-            speed: 1,
+            speed: 4,
             direction,
             route,
             color,
@@ -85,10 +85,10 @@ impl Vehicle {
         match self.direction {
             Direction::North => {
                 if !self.has_turned {
-                    if self.y == 564 && self.route == Route::Right {
-                        { self.direction = Direction::East; self.y = 565; self.has_turned = true; }
-                    }else if self.y == 686 && self.route == Route::Left {
-                        { self.direction = Direction::West; self.y = 685; self.has_turned = true; }
+                    if self.y + 15 >= 485 && self.route == Route::Right {
+                        { self.direction = Direction::East; self.y = 485; self.has_turned = true; }
+                    }else if self.y + 15 >= 605 && self.route == Route::Left {
+                        { self.direction = Direction::West; self.y = 605; self.has_turned = true; }
                     }
                     // match self.route {
                     //     Route::Left => { self.direction = Direction::West; self.y = 310; self.has_turned = true; },
@@ -99,9 +99,9 @@ impl Vehicle {
             }
             Direction::South => {
                 if !self.has_turned {
-                    if self.y == 564 && self.route == Route::Left {
+                    if self.y - 15 <= 565 && self.route == Route::Left {
                         { self.direction = Direction::East; self.y = 565; self.has_turned = true; }
-                    }else if self.y == 686 && self.route == Route::Right {
+                    }else if self.y - 15 <= 685 && self.route == Route::Right {
                         { self.direction = Direction::West; self.y = 685; self.has_turned = true; }
                     }
                     // match self.route {
@@ -112,11 +112,12 @@ impl Vehicle {
                 }
             }
             Direction::West => {
+               // println!("{}", self.x);
                 if !self.has_turned {
-                    if self.x == 564 && self.route == Route::Right {
-                        { self.direction = Direction::North; self.x = 565; self.has_turned = true; }
-                    }else if self.x == 686 && self.route == Route::Left {
-                        { self.direction = Direction::South; self.x = 685; self.has_turned = true; }
+                    if self.x + 15 >= 485 && self.route == Route::Right {
+                        { self.direction = Direction::North; self.x = 485; self.has_turned = true; }
+                    }else if self.x + 15 >= 605 && self.route == Route::Left {
+                        { self.direction = Direction::South; self.x = 605; self.has_turned = true; }
                     }
                     // match self.route {
                     //     Route::Left => { self.direction = Direction::South; self.x = 310; self.has_turned = true; },
@@ -127,9 +128,9 @@ impl Vehicle {
             }
             Direction::East => {
                 if !self.has_turned {
-                    if self.x == 564 && self.route == Route::Left {
+                    if self.x  - 15 <= 565 && self.route == Route::Left {
                         { self.direction = Direction::North; self.x = 565; self.has_turned = true; }
-                    }else if self.x == 686 && self.route == Route::Right {
+                    }else if self.x - 15 <= 685 && self.route == Route::Right {
                         { self.direction = Direction::South; self.x = 685; self.has_turned = true; }
                     }
                     // match self.route {

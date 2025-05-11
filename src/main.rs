@@ -1,16 +1,20 @@
-// Final code: proper queuing logic with pixel-safe distance in line
+// Final code with temporal reservation system added
 use sdl2::event::Event;
 use sdl2::keyboard::Keycode;
 use sdl2::pixels::Color;
 use sdl2::rect::Rect;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 use rand::Rng;
+use std::sync::atomic::{AtomicI32, Ordering};
+static NEXT_ID: AtomicI32 = AtomicI32::new(0);
 
-const SAFE_GAP: i32 = 10;
+const SAFE_GAP: i32 = 4;
 const CAR_WIDTH: u32 = 30;
 const CAR_HEIGHT: u32 = 30;
+const SLOT_DURATION: i32 = 50;
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Direction {
     South,
     North,
@@ -18,14 +22,19 @@ enum Direction {
     West,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Route {
     Straight,
     Left,
     Right,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct SlotKey(Direction, Route);
+
+#[derive(Clone)]
 struct Vehicle {
+    id: i32,
     x: i32,
     y: i32,
     speed: i32,
@@ -33,159 +42,54 @@ struct Vehicle {
     route: Route,
     color: Color,
     has_turned: bool,
+    entry_time: Option<i32>,
+    distance_to_cross: i32,
 }
 
 impl Vehicle {
-    fn new(direction: Direction) -> Self {
+    fn new(direction: Direction, reservations: &mut HashMap<SlotKey, Vec<i32>>, current_time: i32) -> Self {
+        let new_id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let (route, color) = match rand::thread_rng().gen_range(0..3) {
             0 => (Route::Straight, Color::BLUE),
             1 => (Route::Left, Color::RGB(255, 105, 180)),
             _ => (Route::Right, Color::YELLOW),
         };
 
-        let (x, y) = match (direction, route) {
-            (Direction::South, Route::Straight) => (645, 1200),
-            (Direction::North, Route::Straight) => (525, -30),
-            (Direction::East, Route::Straight)  => (1200, 525),
-            (Direction::West, Route::Straight)  => (-30, 645),
-
-            (Direction::South, Route::Left) => (605, 1200),
-            (Direction::North, Route::Left) => (565, -30),
-            (Direction::East, Route::Left)  => (1200, 565),
-            (Direction::West, Route::Left)  => (-30, 605),
-
-            (Direction::South, Route::Right) => (685, 1200),
-            (Direction::North, Route::Right) => (485, -30),
-            (Direction::East, Route::Right)  => (1200, 485),
-            (Direction::West, Route::Right)  => (-30, 685),
+        let (x, y, dist) = match (direction, route) {
+            (Direction::South, Route::Straight) => (645, 1200, 480),
+            (Direction::North, Route::Straight) => (525, 0, 450),
+            (Direction::East, Route::Straight)  => (1200, 525, 480),
+            (Direction::West, Route::Straight)  => (0, 645, 450),
+            (Direction::South, Route::Left) => (605, 1200, 480),
+            (Direction::North, Route::Left) => (565, 0, 450),
+            (Direction::East, Route::Left)  => (1200, 565, 480),
+            (Direction::West, Route::Left)  => (0, 605, 450),
+            (Direction::South, Route::Right) => (685, 1200, 480),
+            (Direction::North, Route::Right) => (485, 0, 450),
+            (Direction::East, Route::Right)  => (1200, 485, 480),
+            (Direction::West, Route::Right)  => (0, 685, 450),
         };
 
+        // Temporal reservation logic
+        let key = SlotKey(direction, route);
+        let times = reservations.entry(key).or_default();
+        let mut assigned_time = current_time;
+        while times.iter().any(|&t| (t - assigned_time).abs() < SLOT_DURATION) {
+            assigned_time += SLOT_DURATION;
+        }
+        times.push(assigned_time);
+
         Self {
+            id: new_id,
             x,
             y,
-            speed: 4,
+            speed: 5,
             direction,
             route,
             color,
             has_turned: false,
-        }
-    }
-
-    fn update(&mut self, front: Option<&Vehicle>) {
-        let required_gap = (CAR_HEIGHT.max(CAR_WIDTH)) as i32 + SAFE_GAP;
-        let front_gap_ok = front.map_or(true, |f| {
-            match self.direction {
-                Direction::South => f.y - self.y >= required_gap,
-                Direction::North => self.y - f.y >= required_gap,
-                Direction::West  => self.x - f.x >= required_gap,
-                Direction::East  => f.x - self.x >= required_gap,
-            }
-        });
-
-        match self.direction {
-            Direction::North => {
-                if !self.has_turned {
-                    if self.y + 15 >= 485 && self.route == Route::Right {
-                        { self.direction = Direction::East; self.y = 485; self.has_turned = true; }
-                    }else if self.y + 15 >= 605 && self.route == Route::Left {
-                        { self.direction = Direction::West; self.y = 605; self.has_turned = true; }
-                    }
-                    // match self.route {
-                    //     Route::Left => { self.direction = Direction::West; self.y = 310; self.has_turned = true; },
-                    //     Route::Right => { self.direction = Direction::East; self.y = 260; self.has_turned = true; },
-                    //     _ => {}
-                    // }
-                }
-            }
-            Direction::South => {
-                if !self.has_turned {
-                    if self.y - 15 <= 565 && self.route == Route::Left {
-                        { self.direction = Direction::East; self.y = 565; self.has_turned = true; }
-                    }else if self.y - 15 <= 685 && self.route == Route::Right {
-                        { self.direction = Direction::West; self.y = 685; self.has_turned = true; }
-                    }
-                    // match self.route {
-                    //     Route::Left => { self.direction = Direction::East; self.y = 260; self.has_turned = true; },
-                    //     Route::Right => { self.direction = Direction::West; self.y = 310; self.has_turned = true; },
-                    //     _ => {}
-                    // }
-                }
-            }
-            Direction::West => {
-               // println!("{}", self.x);
-                if !self.has_turned {
-                    if self.x + 15 >= 485 && self.route == Route::Right {
-                        { self.direction = Direction::North; self.x = 485; self.has_turned = true; }
-                    }else if self.x + 15 >= 605 && self.route == Route::Left {
-                        { self.direction = Direction::South; self.x = 605; self.has_turned = true; }
-                    }
-                    // match self.route {
-                    //     Route::Left => { self.direction = Direction::South; self.x = 310; self.has_turned = true; },
-                    //     Route::Right => { self.direction = Direction::North; self.x = 260; self.has_turned = true; },
-                    //     _ => {}
-                    // }
-                }
-            }
-            Direction::East => {
-                if !self.has_turned {
-                    if self.x  - 15 <= 565 && self.route == Route::Left {
-                        { self.direction = Direction::North; self.x = 565; self.has_turned = true; }
-                    }else if self.x - 15 <= 685 && self.route == Route::Right {
-                        { self.direction = Direction::South; self.x = 685; self.has_turned = true; }
-                    }
-                    // match self.route {
-                    //     Route::Left => { self.direction = Direction::North; self.x = 260; self.has_turned = true; },
-                    //     Route::Right => { self.direction = Direction::South; self.x = 310; self.has_turned = true; },
-                    //     _ => {}
-                    // }
-                }
-            }
-        }
-
-        match self.direction {
-            Direction::South => {
-                let stop_y = 760;
-                if self.y + (CAR_HEIGHT as i32) < stop_y || self.y + CAR_HEIGHT as i32 > stop_y {
-                    if front_gap_ok { self.y -= self.speed; }
-                } else if self.y + CAR_HEIGHT as i32 == stop_y {
-                    self.y -= self.speed;
-                }
-            }
-            Direction::North => {
-                let stop_y = 440;
-                if self.y > stop_y || self.y < stop_y {
-                    if front_gap_ok { self.y += self.speed; }
-                } else if self.y == stop_y {
-                    self.y += self.speed;
-                }
-            }
-            Direction::West => {
-                let stop_x = 440;
-                if self.x > stop_x || self.x < stop_x {
-                    if front_gap_ok { self.x += self.speed; }
-                } else if self.x == stop_x {
-                    self.x += self.speed;
-                }
-            }
-            Direction::East => {
-                let stop_x = 760;
-                if self.x + (CAR_WIDTH as i32) < stop_x || self.x + CAR_WIDTH as i32 > stop_x {
-                    if front_gap_ok { self.x -= self.speed; }
-                } else if self.x + CAR_WIDTH as i32 == stop_x {
-                    self.x -= self.speed;
-                }
-            }
-        }
-    }
-
-    fn is_off_screen(&self) -> bool {
-        let h = CAR_HEIGHT as i32;
-        let w = CAR_WIDTH as i32;
-        match self.direction {
-            Direction::South => self.y < -h,
-            Direction::North => self.y > 1200,
-            Direction::East  => self.x < -w,
-            Direction::West  => self.x > 1200,
+            entry_time: Some(assigned_time),
+            distance_to_cross: dist,
         }
     }
 
@@ -195,14 +99,11 @@ impl Vehicle {
     }
 }
 
-// main() remains unchanged
-// [already updated in previous step with multiple spawns and traffic light cycling]
-
 fn main() -> Result<(), String> {
     let sdl_context = sdl2::init()?;
     let video_subsystem = sdl_context.video()?;
     let window = video_subsystem
-        .window("Traffic Simulation", 1200 , 1200)
+        .window("Temporal Traffic Simulation", 1200 , 1200)
         .position_centered()
         .build()
         .map_err(|e| e.to_string())?;
@@ -210,69 +111,50 @@ fn main() -> Result<(), String> {
     let mut event_pump = sdl_context.event_pump()?;
 
     let mut vehicles: Vec<Vehicle> = Vec::new();
+    let mut reservations: HashMap<SlotKey, Vec<i32>> = HashMap::new();
+    let mut pressed_keys = HashSet::new();
+    let mut frame_count: i32 = 0;
 
     'running: loop {
         for event in event_pump.poll_iter() {
             match event {
                 Event::Quit { .. } | Event::KeyDown { keycode: Some(Keycode::Escape), .. } => break 'running,
-
-                Event::KeyDown { keycode: Some(Keycode::Up), .. } => {
-                        let mut car = Vehicle::new(Direction::South);
-                        car.y += (CAR_HEIGHT + SAFE_GAP as u32) as i32;
-                        vehicles.push(car);
-                }
-                Event::KeyDown { keycode: Some(Keycode::Down), .. } => {
-                
-                        let mut car = Vehicle::new(Direction::North);
-                        car.y -= (CAR_HEIGHT + SAFE_GAP as u32) as i32;
-                        vehicles.push(car);
-                    
-                }
-                Event::KeyDown { keycode: Some(Keycode::Left), .. } => {
-                    
-                        let mut car = Vehicle::new(Direction::East);
-                        car.x += (CAR_WIDTH + SAFE_GAP as u32) as i32;
-                        vehicles.push(car);
-                    
-                }
-                Event::KeyDown { keycode: Some(Keycode::Right), .. } => {
-              
-                        let mut car = Vehicle::new(Direction::West);
-                        car.x -= (CAR_WIDTH + SAFE_GAP as u32) as i32;
-                        vehicles.push(car);
-                    
-                }
-                Event::KeyDown { keycode: Some(Keycode::R), .. } => {
-                    let dir = match rand::thread_rng().gen_range(0..4) {
-                        0 => Direction::South,
-                        1 => Direction::North,
-                        2 => Direction::East,
-                        _ => Direction::West,
-                    };
-            
-                        let mut car = Vehicle::new(dir);
-                        match dir {
-                            Direction::South => car.y += (CAR_HEIGHT + SAFE_GAP as u32) as i32,
-                            Direction::North => car.y -= (CAR_HEIGHT + SAFE_GAP as u32) as i32,
-                            Direction::East  => car.x += (CAR_WIDTH + SAFE_GAP as u32) as i32,
-                            Direction::West  => car.x -= (CAR_WIDTH + SAFE_GAP as u32) as i32,
+                Event::KeyDown { keycode: Some(k), repeat: false, .. } => {
+                    if pressed_keys.insert(k) {
+                        let mut spawn_vehicle = |dir: Direction| {
+                            let mut car = Vehicle::new(dir, &mut reservations, frame_count);
+                            match dir {
+                                Direction::South => car.y += (CAR_HEIGHT + SAFE_GAP as u32) as i32,
+                                Direction::North => car.y -= (CAR_HEIGHT + SAFE_GAP as u32) as i32,
+                                Direction::East => car.x += (CAR_WIDTH + SAFE_GAP as u32) as i32,
+                                Direction::West => car.x -= (CAR_WIDTH + SAFE_GAP as u32) as i32,
+                            }
+                            vehicles.push(car);
+                        };
+                        match k {
+                            Keycode::Up => spawn_vehicle(Direction::South),
+                            Keycode::Down => spawn_vehicle(Direction::North),
+                            Keycode::Left => spawn_vehicle(Direction::East),
+                            Keycode::Right => spawn_vehicle(Direction::West),
+                            Keycode::R => {
+                                let dir = match rand::thread_rng().gen_range(0..4) {
+                                    0 => Direction::South,
+                                    1 => Direction::North,
+                                    2 => Direction::East,
+                                    _ => Direction::West,
+                                };
+                                spawn_vehicle(dir);
+                            }
+                            _ => {}
                         }
-                        vehicles.push(car);
-                    
+                    }
+                },
+                Event::KeyUp { keycode: Some(k), .. } => {
+                    pressed_keys.remove(&k);
                 }
                 _ => {}
             }
         }
-
-
-        for i in 0..vehicles.len() {
-            let (before, after) = vehicles.split_at_mut(i);
-            let current = &mut after[0];
-            let front = before.iter().rev().find(|v| v.direction == current.direction);
-            current.update(front);
-        }
-
-        vehicles.retain(|v| !v.is_off_screen());
 
         canvas.set_draw_color(Color::RGB(120, 120, 120));
         canvas.clear();
@@ -280,43 +162,19 @@ fn main() -> Result<(), String> {
         canvas.fill_rect(Rect::new(480, 0, 240, 1200)).ok();
         canvas.fill_rect(Rect::new(0, 480, 1200, 240)).ok();
 
-        canvas.set_draw_color(Color::WHITE);
-        canvas.fill_rect(Rect::new(600, 720, 120, 2)).ok(); // south stopping line
-        canvas.fill_rect(Rect::new(480, 478, 120, 2)).ok(); // north stopping line
-        canvas.fill_rect(Rect::new(478, 600, 2, 120)).ok(); // east stopping line
-        canvas.fill_rect(Rect::new(720, 480, 2, 120)).ok(); // west stopping line
-        canvas.fill_rect(Rect::new(599, 0, 2, 480)).ok(); // motawasel Y
-        canvas.fill_rect(Rect::new(599, 720, 2, 480)).ok(); // motawasel Y
-        canvas.fill_rect(Rect::new(0, 599, 480, 2)).ok(); // motawasel X
-        canvas.fill_rect(Rect::new(720, 599, 480, 2)).ok(); // motawasel X
-
-        canvas.set_draw_color(Color::YELLOW);
-        let mut space_btw_lines = 0;
-        while space_btw_lines <= 1200 {
-            if space_btw_lines <= 480 || space_btw_lines >= 720 {
-
-                canvas.fill_rect(Rect::new(559, space_btw_lines, 2, 30)).ok(); // motawasel Y left side 
-                canvas.fill_rect(Rect::new(519, space_btw_lines, 2, 30)).ok(); // motawasel Y left side 
-                canvas.fill_rect(Rect::new(space_btw_lines, 559, 30, 2)).ok(); // motawasel X up side
-                canvas.fill_rect(Rect::new(space_btw_lines, 519, 30, 2)).ok(); // motawasel X up side
-                canvas.fill_rect(Rect::new(679, space_btw_lines, 2, 30)).ok(); // motawasel Y left side 
-                canvas.fill_rect(Rect::new(639, space_btw_lines, 2, 30)).ok(); // motawasel Y left side 
-                canvas.fill_rect(Rect::new(space_btw_lines, 679, 30, 2)).ok(); // motawasel X up side
-                canvas.fill_rect(Rect::new(space_btw_lines, 639, 30, 2)).ok(); // motawasel X up side
-            } 
-            space_btw_lines += 45;
-
-        }
-
-    
-
         for v in &vehicles {
-            v.draw(&mut canvas);
+            if let Some(entry_time) = v.entry_time {
+                if frame_count >= entry_time {
+                    v.draw(&mut canvas);
+                }
+            }
         }
 
         canvas.present();
         std::thread::sleep(Duration::from_millis(16));
-       // println!("{}",vehicles.len());
+        frame_count += 1;
+
+        vehicles.retain(|v| v.y > -100 && v.y < 1300 && v.x > -100 && v.x < 1300);
     }
 
     Ok(())
